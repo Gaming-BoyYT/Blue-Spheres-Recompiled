@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BLUE SPHERES RECOMPILED</title>
+<link rel="icon" href="star.png">
+<style>
+html,body,#game{width:100%;height:100%;margin:0;overflow:hidden;background:black;touch-action:none}
+#loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:1em;background:#04041b;color:#ffd520;font:bold 18px system-ui;text-align:center}
+#loading[hidden]{display:none}
+</style>
+<div id="game"></div>
+<div id="loading"><img width="88" src="star.png" alt="">BLUE SPHERES RECOMPILED</div>
+<input hidden type="file" id="picker">
+<script src="game.js"></script>
+<script src="qtloader.js"></script>
+<script>
+'use strict';
+let app, context, next=0, custom=false;
+const picker=document.querySelector('#picker'), loading=document.querySelector('#loading');
+function enableAudio(){
+  if(!window.AudioContext)return;
+  context??=new AudioContext();
+  if(context.state==='suspended')context.resume();
+}
+for(const event of ['keydown','pointerdown','touchend'])addEventListener(event,enableAudio,true);
+window.needsAudio=()=>context?.state==='running' && next<context.currentTime+.075;
+window.queueSound=samples=>{
+  const buffer=context.createBuffer(2,samples.length/2,53267);
+  for(let c=0;c<2;c++){
+    const channel=buffer.getChannelData(c);
+    for(let i=0;i<channel.length;i++)channel[i]=samples[2*i+c]/32768;
+  }
+  const node=context.createBufferSource();
+  node.buffer=buffer;
+  node.connect(context.destination);
+  next=Math.max(next,context.currentTime+.004);
+  node.start(next);
+  next+=buffer.duration;
+};
+function insert(bytes){
+  app.FS.writeFile('/input.md',bytes);
+  try{app._receive(0,0,0)}finally{app.FS.unlink('/input.md')}
+}
+function send(kind,bytes){
+  const ptr=app._malloc(bytes.length);
+  try{app.HEAPU8.set(bytes,ptr);app._receive(kind,ptr,bytes.length)}
+  finally{app._free(ptr)}
+}
+window.askCode=()=>{
+  const code=prompt('Enter a 12-digit stage code');
+  if(code)send(4,new TextEncoder().encode(code.replace(/\s/g,'')));
+};
+window.pickGame=file=>{
+  custom=file;
+  picker.value='';
+  picker.click();
+};
+picker.onchange=async()=>{
+  const file=picker.files[0];
+  if(!file)return;
+  const asStage=custom;
+  try{
+    if(!asStage){
+      if(file.size>8388608)throw Error('Choose a standalone Sonic & Knuckles ROM or ZIP under 8 MiB.');
+      insert(new Uint8Array(await file.arrayBuffer()));
+    }else{
+      loading.textContent='READING FILE…';
+      loading.hidden=false;
+      app._receive(1,0,0);
+      for(let offset=0;offset<file.size;offset+=1048576)
+        send(2,new Uint8Array(await file.slice(offset,offset+1048576).arrayBuffer()));
+      app._receive(3,0,0);
+    }
+  }catch(e){alert(e.message)}finally{loading.hidden=true}
+};
+(async()=>{
+  app=await qtLoad({qt:{entryFunction:createQtAppInstance,containerElements:[document.querySelector('#game')]}});
+  try{
+    const saved=localStorage.getItem('bsr.last');
+    if(saved?.length===2796204)insert(Uint8Array.from(atob(saved),c=>c.charCodeAt(0)));
+  }catch(e){console.warn('ROM unavailable',e)}
+  loading.hidden=true;
+})().catch(e=>{loading.textContent='Could not load game. '+e.message;console.error(e)});
+</script>
+</html>

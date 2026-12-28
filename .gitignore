@@ -1,0 +1,35 @@
+/test roms/
+/build/
+*.md.bin
+*.zip
+*.exe
+*.AppImage
+*.gen
+*.bin
+*.smd
+/reference roms/
+/prototype/build/
+__pycache__/
+/Releases/
+/segagenesisrecomp-master/
+/Inventory.md
+*.apk
+*.idsig
+*.aab
+*.dll
+*.so
+*.o
+*.a
+*.jks
+*.keystore
+*.pem
+*.p12
+*.rom
+*.32x
+*.7z
+*.tar.gz
+*.pyc
+.env
+/.aws/
+/.codex/
+/.agents/
